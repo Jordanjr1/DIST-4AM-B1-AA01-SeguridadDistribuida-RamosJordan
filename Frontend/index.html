@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Seguridad Distribuida - Portal de Autenticación & Perfiles</title>
+    <!-- Google Identity Services SDK -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --secondary: #475569;
+            --success: #16a34a;
+            --danger: #dc2626;
+            --warning: #d97706;
+            --background: #f8fafc;
+            --surface: #ffffff;
+            --border: #e2e8f0;
+            --text: #0f172a;
+            --text-muted: #64748b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--background);
+            color: var(--text);
+            line-height: 1.5;
+            padding: 24px;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+        }
+
+        header {
+            margin-bottom: 28px;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 16px;
+        }
+
+        h1 {
+            font-size: 26px;
+            color: #1e293b;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .badge {
+            font-size: 12px;
+            background: #dbeafe;
+            color: #1e40af;
+            padding: 4px 8px;
+            border-radius: 9999px;
+            font-weight: 600;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 20px;
+            margin-bottom: 24px;
+        }
+
+        .card {
+            background: var(--surface);
+            border-radius: 10px;
+            padding: 20px;
+            border: 1px solid var(--border);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+
+        .card h2 {
+            font-size: 18px;
+            margin-bottom: 14px;
+            color: #334155;
+            border-bottom: 1px solid #f1f5f9;
+            padding-bottom: 8px;
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            font-weight: 500;
+            margin-bottom: 4px;
+            color: #475569;
+        }
+
+        input, textarea, select {
+            width: 100%;
+            padding: 9px 12px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 14px;
+            background: #fff;
+            color: var(--text);
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input:focus, textarea:focus, select:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+
+        button {
+            width: 100%;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+            font-size: 14px;
+        }
+
+        button:hover {
+            background-color: var(--primary-hover);
+        }
+
+        button.btn-secondary {
+            background-color: var(--secondary);
+        }
+
+        .btn-row {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        pre {
+            background: #0f172a;
+            color: #f8fafc;
+            padding: 14px;
+            border-radius: 8px;
+            overflow-x: auto;
+            font-size: 12px;
+            max-height: 250px;
+        }
+
+        .token-display {
+            background: #f1f5f9;
+            border: 1px dashed #cbd5e1;
+            padding: 10px;
+            border-radius: 6px;
+            word-break: break-all;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 120px;
+            overflow-y: auto;
+            margin-top: 8px;
+        }
+
+        .alert {
+            padding: 10px 14px;
+            border-radius: 6px;
+            font-size: 13px;
+            margin-bottom: 14px;
+            display: none;
+        }
+
+        .alert-success { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+        .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+        .alert-info { background: #e0f2fe; color: #075985; border: 1px solid #bae6fd; }
+
+        .google-box {
+            text-align: center;
+            padding: 16px;
+            background: #f8fafc;
+            border: 1px dashed #cbd5e1;
+            border-radius: 8px;
+            margin-bottom: 16px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>
+            <span>🛡️ Seguridad Distribuida</span>
+            <span class="badge">.NET 9 Microservices</span>
+        </h1>
+        <p style="color: var(--text-muted); font-size: 14px; margin-top: 4px;">
+            Arquitectura de 3 Microservicios: Auth.Api (:7011) | Usuarios.Api (:7012) | Notificaciones.Api (:7013)
+        </p>
+    </header>
+
+    <!-- Global API Configuration -->
+    <div class="card" style="margin-bottom: 20px;">
+        <h2>⚙️ Configuración de Conexión Local</h2>
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
+            <div class="form-group">
+                <label>Base URL Auth.Api</label>
+                <input type="text" id="baseUrlAuth" value="https://localhost:7011">
+            </div>
+            <div class="form-group">
+                <label>Base URL Usuarios.Api</label>
+                <input type="text" id="baseUrlUsuarios" value="https://localhost:7012">
+            </div>
+            <div class="form-group">
+                <label>Google Client ID</label>
+                <input type="text" id="googleClientId" value="606437535644-ftivdkak42n24o062hnvp9ju3pl65lli.apps.googleusercontent.com" onchange="initGoogleBtn()">
+            </div>
+        </div>
+    </div>
+
+    <!-- Active Session / Current Token -->
+    <div class="card" style="margin-bottom: 20px;">
+        <h2>🔑 Sesión Activa / Token JWT Emitido</h2>
+        <div id="sessionStatus" style="font-size: 14px; color: var(--text-muted);">
+            Ninguna sesión iniciada actualmente.
+        </div>
+        <div class="token-display" id="tokenViewer">Token: (Vacío)</div>
+        <div class="btn-row" style="margin-top: 10px; max-width: 300px;">
+            <button class="btn-secondary" onclick="copiarToken()">Copiar Token</button>
+            <button class="btn-secondary" style="background:#ef4444;" onclick="cerrarSesion()">Cerrar Sesión</button>
+        </div>
+    </div>
+
+    <div class="grid">
+        <!-- 1. Google OAuth GIS -->
+        <div class="card">
+            <h2>🌐 1. Ingresar con Google (OIDC)</h2>
+            <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px;">
+                Usa el botón oficial de Google Identity Services o pega un ID Token generado.
+            </p>
+            <div class="google-box">
+                <div id="g_id_onload"
+                     data-client_id="606437535644-ftivdkak42n24o062hnvp9ju3pl65lli.apps.googleusercontent.com"
+                     data-context="signin"
+                     data-ux_mode="popup"
+                     data-callback="handleGoogleCredentialResponse"
+                     data-auto_prompt="false">
+                </div>
+                <div class="g_id_signin"
+                     data-type="standard"
+                     data-shape="rectangular"
+                     data-theme="outline"
+                     data-text="signin_with"
+                     data-size="large"
+                     data-logo_alignment="left">
+                </div>
+                <div id="googleBtnNotice" style="margin-top: 8px; font-size: 12px; color: #16a34a; font-weight: 500;">
+                    ✓ ClientId configurado y listo para autenticación con Google
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>O pega un ID Token de Google directamente:</label>
+                <textarea id="manualIdToken" rows="3" placeholder="eyJhbGciOiJSUzI1NiIsImtpZCI..."></textarea>
+            </div>
+            <button onclick="enviarGoogleLogin()">Enviar ID Token a Auth.Api</button>
+        </div>
+
+        <!-- 2. Login Local -->
+        <div class="card">
+            <h2>🔐 2. Iniciar Sesión Local</h2>
+            <div class="form-group">
+                <label>Correo Electrónico</label>
+                <input type="email" id="loginEmail" placeholder="ejemplo@dominio.com">
+            </div>
+            <div class="form-group">
+                <label>Contraseña</label>
+                <input type="password" id="loginPassword" placeholder="********">
+            </div>
+            <button onclick="ejecutarLogin()">Iniciar Sesión</button>
+
+            <div style="margin-top: 16px; border-top: 1px dashed var(--border); padding-top: 12px;">
+                <label style="font-size: 12px;">¿Olvidaste tu contraseña?</label>
+                <div style="display: flex; gap: 8px;">
+                    <input type="email" id="olvideEmail" placeholder="Tu correo de registro" style="font-size: 12px; padding: 6px 10px;">
+                    <button class="btn-secondary" style="width: auto; font-size: 12px; padding: 6px 12px;" onclick="solicitarRecuperacion()">Recuperar</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Registro Local -->
+        <div class="card">
+            <h2>📝 3. Registro de Nuevo Usuario</h2>
+            <div class="form-group">
+                <label>Nombre Completo</label>
+                <input type="text" id="regNombre" placeholder="Juan Pérez">
+            </div>
+            <div class="form-group">
+                <label>Correo Electrónico</label>
+                <input type="email" id="regEmail" placeholder="juan@correo.com">
+            </div>
+            <div class="form-group">
+                <label>Contraseña (mín 8 chars, Mayús, Núm, Símbolo)</label>
+                <input type="password" id="regPassword" placeholder="Ej: Password@123">
+            </div>
+            <div class="form-group">
+                <label>Confirmar Contraseña</label>
+                <input type="password" id="regConfirmPassword" placeholder="Ej: Password@123">
+            </div>
+            <div class="form-group">
+                <label>Teléfono (opcional)</label>
+                <input type="text" id="regTelefono" placeholder="+57 300 1234567">
+            </div>
+            <div class="form-group">
+                <label>Ciudad (opcional)</label>
+                <input type="text" id="regCiudad" placeholder="Bogotá">
+            </div>
+            <button onclick="ejecutarRegistro()">Registrar y Crear Perfil (Saga)</button>
+        </div>
+    </div>
+
+    <!-- 4. Profile Management & RBAC Testing -->
+    <div class="card">
+        <h2>👤 4. Consulta y Modificación de Perfiles (Usuarios.Api)</h2>
+        <div style="display: flex; gap: 12px; margin-bottom: 16px;">
+            <button style="flex: 1;" onclick="consultarMiPerfil()">GET /api/usuarios/mi-perfil</button>
+            <div style="display: flex; flex: 2; gap: 8px;">
+                <input type="text" id="consultaUsuarioId" placeholder="UsuarioId a consultar (Ej: para probar 403 Forbidden)">
+                <button class="btn-secondary" style="width: auto;" onclick="consultarPerfilPorId()">GET /{id}</button>
+            </div>
+        </div>
+
+        <!-- Edit Form -->
+        <details style="margin-bottom: 16px; background: #f8fafc; padding: 12px; border-radius: 6px;">
+            <summary style="font-weight: 600; cursor: pointer; color: var(--primary);">✏️ Formulario para Actualizar Perfil (PUT /api/usuarios/{id})</summary>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px;">
+                <div class="form-group">
+                    <label>Nombre Completo</label>
+                    <input type="text" id="editNombre">
+                </div>
+                <div class="form-group">
+                    <label>Teléfono</label>
+                    <input type="text" id="editTelefono">
+                </div>
+                <div class="form-group">
+                    <label>Ciudad</label>
+                    <input type="text" id="editCiudad">
+                </div>
+                <div class="form-group">
+                    <label>Dirección</label>
+                    <input type="text" id="editDireccion">
+                </div>
+            </div>
+            <button style="margin-top: 8px;" onclick="actualizarPerfil()">Guardar Cambios en Perfil</button>
+        </details>
+
+        <!-- Response Console -->
+        <label>Respuesta del Servidor (Consola JSON):</label>
+        <pre id="outputLog">// Las respuestas de las llamadas HTTP aparecerán aquí...</pre>
+    </div>
+</div>
+
+<script>
+    let currentToken = localStorage.getItem("jwt_token") || "";
+    let currentUserId = localStorage.getItem("user_id") || "";
+
+    function actualizarVistaSesion() {
+        const viewer = document.getElementById("tokenViewer");
+        const status = document.getElementById("sessionStatus");
+        if (currentToken) {
+            viewer.innerText = currentToken;
+            status.innerHTML = `<strong style="color: var(--success);">Sesión activa:</strong> UsuarioId: <code>${currentUserId}</code>`;
+            document.getElementById("consultaUsuarioId").value = currentUserId;
+        } else {
+            viewer.innerText = "Token: (Vacío)";
+            status.innerHTML = "Ninguna sesión iniciada actualmente.";
+        }
+    }
+
+    actualizarVistaSesion();
+    window.addEventListener("load", () => {
+        setTimeout(initGoogleBtn, 500);
+    });
+
+    function logResponse(title, data, status) {
+        const output = document.getElementById("outputLog");
+        const timestamp = new Date().toLocaleTimeString();
+        output.innerText = `[${timestamp}] [STATUS: ${status}] ${title}\n` + JSON.stringify(data, null, 2);
+    }
+
+    function initGoogleBtn() {
+        const clientId = document.getElementById("googleClientId").value.trim();
+        if (clientId && window.google) {
+            google.accounts.id.initialize({
+                client_id: clientId,
+                callback: handleGoogleCredentialResponse
+            });
+            google.accounts.id.renderButton(
+                document.querySelector(".g_id_signin"),
+                { theme: "outline", size: "large", text: "signin_with" }
+            );
+            document.getElementById("googleBtnNotice").innerText = "Botón oficial de Google inicializado.";
+        }
+    }
+
+    // Callback oficial de Google Identity Services
+    function handleGoogleCredentialResponse(response) {
+        console.log("ID Token de Google recibido:", response.credential);
+        document.getElementById("manualIdToken").value = response.credential;
+        enviarGoogleLogin(response.credential);
+    }
+
+    async function enviarGoogleLogin(token) {
+        const idToken = token || document.getElementById("manualIdToken").value.trim();
+        if (!idToken) {
+            alert("Por favor ingresa o selecciona un ID Token de Google");
+            return;
+        }
+
+        const baseUrl = document.getElementById("baseUrlAuth").value.trim();
+        try {
+            const res = await fetch(`${baseUrl}/api/auth/google-login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ idToken })
+            });
+
+            const data = await res.json();
+            logResponse("POST /api/auth/google-login", data, res.status);
+
+            if (res.ok && data.token) {
+                guardarSesion(data.token, data.usuarioId);
+            }
+        } catch (err) {
+            logResponse("Error de conexión con Auth.Api", { error: err.message }, 0);
+        }
+    }
+
+    async function ejecutarLogin() {
+        const email = document.getElementById("loginEmail").value.trim();
+        const password = document.getElementById("loginPassword").value.trim();
+        const baseUrl = document.getElementById("baseUrlAuth").value.trim();
+
+        try {
+            const res = await fetch(`${baseUrl}/api/auth/login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email, password })
+            });
+
+            const data = await res.json();
+            logResponse("POST /api/auth/login", data, res.status);
+
+            if (res.ok && data.token) {
+                guardarSesion(data.token, data.usuarioId);
+            }
+        } catch (err) {
+            logResponse("Error de conexión", { error: err.message }, 0);
+        }
+    }
+
+    async function ejecutarRegistro() {
+        const baseUrl = document.getElementById("baseUrlAuth").value.trim();
+        const payload = {
+            nombreCompleto: document.getElementById("regNombre").value.trim(),
+            email: document.getElementById("regEmail").value.trim(),
+            password: document.getElementById("regPassword").value.trim(),
+            confirmPassword: document.getElementById("regConfirmPassword").value.trim(),
+            telefono: document.getElementById("regTelefono").value.trim() || null,
+            ciudad: document.getElementById("regCiudad").value.trim() || null
+        };
+
+        try {
+            const res = await fetch(`${baseUrl}/api/auth/registro`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+
+            const data = await res.json();
+            logResponse("POST /api/auth/registro (Flujo SAGA)", data, res.status);
+            if (res.ok) {
+                alert("Registro exitoso. Revisa la consola de respuestas.");
+            }
+        } catch (err) {
+            logResponse("Error en registro", { error: err.message }, 0);
+        }
+    }
+
+    async function solicitarRecuperacion() {
+        const email = document.getElementById("olvideEmail").value.trim();
+        if (!email) {
+            alert("Ingresa un correo para recuperar contraseña");
+            return;
+        }
+
+        const baseUrl = document.getElementById("baseUrlAuth").value.trim();
+        try {
+            const res = await fetch(`${baseUrl}/api/auth/olvide-contrasena`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email })
+            });
+
+            const data = await res.json();
+            logResponse("POST /api/auth/olvide-contrasena", data, res.status);
+            alert(data.mensaje);
+        } catch (err) {
+            logResponse("Error de recuperación", { error: err.message }, 0);
+        }
+    }
+
+    async function consultarMiPerfil() {
+        if (!currentToken) {
+            alert("Debes iniciar sesión primero para obtener un token JWT.");
+            return;
+        }
+
+        const baseUrl = document.getElementById("baseUrlUsuarios").value.trim();
+        try {
+            const res = await fetch(`${baseUrl}/api/usuarios/mi-perfil`, {
+                headers: { "Authorization": `Bearer ${currentToken}` }
+            });
+
+            const data = await res.json();
+            logResponse("GET /api/usuarios/mi-perfil", data, res.status);
+
+            if (res.ok) {
+                document.getElementById("editNombre").value = data.nombreCompleto || "";
+                document.getElementById("editTelefono").value = data.telefono || "";
+                document.getElementById("editCiudad").value = data.ciudad || "";
+                document.getElementById("editDireccion").value = data.direccion || "";
+            }
+        } catch (err) {
+            logResponse("Error al consultar mi-perfil", { error: err.message }, 0);
+        }
+    }
+
+    async function consultarPerfilPorId() {
+        if (!currentToken) {
+            alert("Debes iniciar sesión primero.");
+            return;
+        }
+
+        const targetId = document.getElementById("consultaUsuarioId").value.trim();
+        if (!targetId) {
+            alert("Ingresa un UsuarioId.");
+            return;
+        }
+
+        const baseUrl = document.getElementById("baseUrlUsuarios").value.trim();
+        try {
+            const res = await fetch(`${baseUrl}/api/usuarios/${targetId}`, {
+                headers: { "Authorization": `Bearer ${currentToken}` }
+            });
+
+            const data = await res.json();
+            logResponse(`GET /api/usuarios/${targetId} (Verificación de Propiedad / 403)`, data, res.status);
+        } catch (err) {
+            logResponse("Error al consultar perfil por ID", { error: err.message }, 0);
+        }
+    }
+
+    async function actualizarPerfil() {
+        if (!currentToken) {
+            alert("Debes iniciar sesión primero.");
+            return;
+        }
+
+        const targetId = document.getElementById("consultaUsuarioId").value.trim() || currentUserId;
+        const baseUrl = document.getElementById("baseUrlUsuarios").value.trim();
+
+        const payload = {
+            nombreCompleto: document.getElementById("editNombre").value.trim(),
+            telefono: document.getElementById("editTelefono").value.trim() || null,
+            ciudad: document.getElementById("editCiudad").value.trim() || null,
+            direccion: document.getElementById("editDireccion").value.trim() || null
+        };
+
+        try {
+            const res = await fetch(`${baseUrl}/api/usuarios/${targetId}`, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${currentToken}`
+                },
+                body: JSON.stringify(payload)
+            });
+
+            const data = await res.json();
+            logResponse(`PUT /api/usuarios/${targetId}`, data, res.status);
+        } catch (err) {
+            logResponse("Error al actualizar perfil", { error: err.message }, 0);
+        }
+    }
+
+    function guardarSesion(token, userId) {
+        currentToken = token;
+        currentUserId = userId || "";
+        localStorage.setItem("jwt_token", token);
+        localStorage.setItem("user_id", currentUserId);
+        actualizarVistaSesion();
+        alert("Sesión iniciada. Token JWT almacenado y listo para invocar microservicios.");
+    }
+
+    function cerrarSesion() {
+        currentToken = "";
+        currentUserId = "";
+        localStorage.removeItem("jwt_token");
+        localStorage.removeItem("user_id");
+        actualizarVistaSesion();
+    }
+
+    function copiarToken() {
+        if (!currentToken) return;
+        navigator.clipboard.writeText(currentToken);
+        alert("Token copiado al portapapeles");
+    }
+</script>
+</body>
+</html>

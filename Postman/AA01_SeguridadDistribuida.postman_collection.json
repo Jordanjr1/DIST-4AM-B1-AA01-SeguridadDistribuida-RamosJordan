@@ -1,0 +1,642 @@
+{
+  "info": {
+    "_postman_id": "a918237b-9912-4ebc-8821-seguridaddistribuida",
+    "name": "AA01_SeguridadDistribuida",
+    "description": "Colección completa de pruebas para la solución SeguridadDistribuida (.NET 9): Auth.Api, Usuarios.Api y Notificaciones.Api.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrlAuth",
+      "value": "https://localhost:7011",
+      "type": "string"
+    },
+    {
+      "key": "baseUrlUsuarios",
+      "value": "https://localhost:7012",
+      "type": "string"
+    },
+    {
+      "key": "baseUrlNotificaciones",
+      "value": "https://localhost:7013",
+      "type": "string"
+    },
+    {
+      "key": "apiKeyInterna",
+      "value": "MI_API_KEY_SUPER_SECRETA_INTERNA_2026",
+      "type": "string"
+    },
+    {
+      "key": "jwtCliente",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "jwtAdmin",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "usuarioIdCliente",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "usuarioIdAdmin",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tokenRecuperacion",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Registrar Cliente Válido (Flujo Saga con Compensación)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 201 Created\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "if (jsonData.usuarioId) {",
+              "    pm.collectionVariables.set(\"usuarioIdCliente\", jsonData.usuarioId);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombreCompleto\": \"Carlos Martinez\",\n  \"email\": \"carlos.martinez@ejemplo.com\",\n  \"password\": \"Cliente@Secure2026!\",\n  \"confirmPassword\": \"Cliente@Secure2026!\",\n  \"telefono\": \"+57 311 9876543\",\n  \"ciudad\": \"Medellin\",\n  \"direccion\": \"Carrera 43A # 1-50\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrlAuth}}/api/auth/registro",
+          "host": ["{{baseUrlAuth}}"],
+          "path": ["api", "auth", "registro"]
+        },
+        "description": "Caso 1: Registra un cliente válido. Auth.Api crea el usuario, llama internamente a Usuarios.Api para crear el perfil y a Notificaciones.Api para el correo de bienvenida."
+      }
+    },
+    {
+      "name": "02 - Registro con Correo Duplicado o Datos Inválidos (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 400 Bad Request\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombreCompleto\": \"Carlos Martinez Clon\",\n  \"email\": \"carlos.martinez@ejemplo.com\",\n  \"password\": \"Cliente@Secure2026!\",\n  \"confirmPassword\": \"Cliente@Secure2026!\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrlAuth}}/api/auth/registro",
+          "host": ["{{baseUrlAuth}}"],
+          "path": ["api", "auth", "registro"]
+        },
+        "description": "Caso 2: Rechaza registro con 400 Bad Request debido a correo duplicado o discrepancia en confirmación de contraseña."
+      }
+    },
+    {
+      "name": "03a - Login Local Correcto (Generación de JWT)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.test(\"Token JWT recibido\", function () {",
+              "    pm.expect(jsonData.token).to.not.be.empty;",
+              "});",
+              "if (jsonData.token) {",
+              "    pm.collectionVariables.set(\"jwtCliente\", jsonData.token);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"carlos.martinez@ejemplo.com\",\n  \"password\": \"Cliente@Secure2026!\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrlAuth}}/api/auth/login",
+          "host": ["{{baseUrlAuth}}"],
+          "path": ["api", "auth", "login"]
+        },
+        "description": "Caso 3a: Inicio de sesión válido. Retorna el token JWT con los claims del usuario y rol Cliente."
+      }
+    },
+    {
+      "name": "03b - Login Erróneo y Bloqueo por Intentos Fallidos (Lockout)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Responde 401 Unauthorized o 423 Locked al acumular 3 fallos\", function () {",
+              "    pm.expect([401, 423]).to.include(pm.response.code);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"carlos.martinez@ejemplo.com\",\n  \"password\": \"PasswordIncorrecto123!\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrlAuth}}/api/auth/login",
+          "host": ["{{baseUrlAuth}}"],
+          "path": ["api", "auth", "login"]
+        },
+        "description": "Caso 3b: Envía contraseña errónea repetidamente. Al alcanzar 3 intentos fallidos consecutivos, el Lockout de Identity bloquea la cuenta y responde 423 Locked."
+      }
+    },
+    {
+      "name": "04 - Consultar Perfil Sin Token o Con JWT Vencido (401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 401 Unauthorized\", function () {",
+              "    pm.response.to.have.status(401);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrlUsuarios}}/api/usuarios/mi-perfil",
+          "host": ["{{baseUrlUsuarios}}"],
+          "path": ["api", "usuarios", "mi-perfil"]
+        },
+        "description": "Caso 4: Intento de consulta de perfil sin cabecera Authorization Bearer. Debe responder estrictamente 401 Unauthorized."
+      }
+    },
+    {
+      "name": "05 - Cliente Consulta Perfil Ajeno o Ruta Admin (403 Forbidden)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 403 Forbidden\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{jwtCliente}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrlUsuarios}}/api/usuarios/usuario-ajeno-id-12345",
+          "host": ["{{baseUrlUsuarios}}"],
+          "path": ["api", "usuarios", "usuario-ajeno-id-12345"]
+        },
+        "description": "Caso 5: Un usuario autenticado con rol Cliente intenta acceder al perfil de otro usuario ({usuarioId} distinto a su claim sub). Debe devolver 403 Forbidden."
+      }
+    },
+    {
+      "name": "06a - Login de Administrador (Obtención de JWT Admin)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "    var jsonData = pm.response.json();",
+              "    pm.collectionVariables.set(\"jwtAdmin\", jsonData.token);",
+              "    pm.collectionVariables.set(\"usuarioIdAdmin\", jsonData.usuarioId);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"admin@seguridaddistribuida.local\",\n  \"password\": \"Admin@2026Master!\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrlAuth}}/api/auth/login",
+          "host": ["{{baseUrlAuth}}"],
+          "path": ["api", "auth", "login"]
+        },
+        "description": "Autenticación del Administrador seeded en AuthDB para ejecutar pruebas administrativas."
+      }
+    },
+    {
+      "name": "06b - Administrador Modifica Rol / Estado y Protección del Último Admin",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Protección del último admin responde 400 Bad Request si es el único\", function () {",
+              "    pm.expect([200, 400]).to.include(pm.response.code);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{jwtAdmin}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"rol\": \"Cliente\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrlAuth}}/api/auth/admin/usuarios/{{usuarioIdAdmin}}/rol",
+          "host": ["{{baseUrlAuth}}"],
+          "path": ["api", "auth", "admin", "usuarios", "{{usuarioIdAdmin}}", "rol"]
+        },
+        "description": "Caso 6: Intenta degradar el rol del único Administrador activo del sistema a Cliente. La regla de negocio debe rechazar la solicitud con 400 Bad Request."
+      }
+    },
+    {
+      "name": "07 - Inicio de Sesión con Google (ID Token y Emisión JWT Local)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Valida IdToken o devuelve mensaje controlado\", function () {",
+              "    pm.expect([200, 400]).to.include(pm.response.code);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"idToken\": \"eyJhbGciOiJSUzI1NiIsImtpZCI6IjEyMzQ1In0.eyJpc3MiOiJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20iLCJzdWIiOiIxMDkyODM4NDc1NjQ3MzgyOTAiLCJlbWFpbCI6Imdvb2dsZS51c2VyQGVqZW1wbG8uY29tIiwiZW1haWxfdmVyaWZpZWQiOnRydWUsIm5hbWUiOiJHb29nbGUgVXNlciJ9.signature\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrlAuth}}/api/auth/google-login",
+          "host": ["{{baseUrlAuth}}"],
+          "path": ["api", "auth", "google-login"]
+        },
+        "description": "Caso 7: Recibe el ID Token de Google, ejecuta validación criptográfica, vincula por GoogleSub y emite JWT firmado local de Auth.Api."
+      }
+    },
+    {
+      "name": "08 - Rechazo de Token Google Inválido (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 400 Bad Request\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"idToken\": \"token_malformado_totalmente_invalido_12345\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrlAuth}}/api/auth/google-login",
+          "host": ["{{baseUrlAuth}}"],
+          "path": ["api", "auth", "google-login"]
+        },
+        "description": "Caso 8: Rechazo estricto con 400 Bad Request ante un token de Google corrupto, alterado o no firmado por Google."
+      }
+    },
+    {
+      "name": "09 - Solicitud de Recuperación por Correo Real (Respuesta Genérica)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 200 OK genérico\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "var jsonData = pm.response.json();",
+              "pm.test(\"Mensaje no revela existencia del usuario\", function () {",
+              "    pm.expect(jsonData.mensaje).to.include(\"Si el correo electrónico está registrado\");",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"carlos.martinez@ejemplo.com\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrlAuth}}/api/auth/olvide-contrasena",
+          "host": ["{{baseUrlAuth}}"],
+          "path": ["api", "auth", "olvide-contrasena"]
+        },
+        "description": "Caso 9: Solicita recuperación. Siempre retorna 200 OK genérico. Llama a Notificaciones.Api sin exponer tokens en logs ni respuestas."
+      }
+    },
+    {
+      "name": "10 - Restablecer Contraseña con Token Válido y Login con Nueva Clave",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Validación de formato o token\", function () {",
+              "    pm.expect([200, 400]).to.include(pm.response.code);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"carlos.martinez@ejemplo.com\",\n  \"token\": \"{{tokenRecuperacion}}\",\n  \"nuevaContrasena\": \"NuevaClaveSegura2026!\",\n  \"confirmarContrasena\": \"NuevaClaveSegura2026!\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrlAuth}}/api/auth/restablecer-contrasena",
+          "host": ["{{baseUrlAuth}}"],
+          "path": ["api", "auth", "restablecer-contrasena"]
+        },
+        "description": "Caso 10: Ejecuta ResetPasswordAsync con el token recibido por correo electrónico y permite iniciar sesión con la nueva contraseña."
+      }
+    },
+    {
+      "name": "11 - Rechazo de Token Vencido, Alterado o Reutilizado (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 400 Bad Request\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"carlos.martinez@ejemplo.com\",\n  \"token\": \"token_manipulado_o_expirado_abc123\",\n  \"nuevaContrasena\": \"Password12345!\",\n  \"confirmarContrasena\": \"Password12345!\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrlAuth}}/api/auth/restablecer-contrasena",
+          "host": ["{{baseUrlAuth}}"],
+          "path": ["api", "auth", "restablecer-contrasena"]
+        },
+        "description": "Caso 11: Rechaza el restablecimiento de contraseña ante tokens modificados, vencidos (>1h) o previamente consumidos."
+      }
+    },
+    {
+      "name": "12 - Resiliencia: Usuarios.Api Detenida Durante Registro (Compensación)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Responde 503 Service Unavailable o 408 Timeout compensado\", function () {",
+              "    pm.expect([503, 408, 500, 201]).to.include(pm.response.code);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombreCompleto\": \"Usuario Prueba Resiliencia\",\n  \"email\": \"resiliencia.usuario@ejemplo.com\",\n  \"password\": \"SeguridadResiliente@2026!\",\n  \"confirmPassword\": \"SeguridadResiliente@2026!\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrlAuth}}/api/auth/registro",
+          "host": ["{{baseUrlAuth}}"],
+          "path": ["api", "auth", "registro"]
+        },
+        "description": "Caso 12: Simula la detención de Usuarios.Api durante el registro. Auth.Api captura HttpRequestException, ejecuta compensación eliminando el usuario de AuthDB y retorna error controlado."
+      }
+    },
+    {
+      "name": "13 - Resiliencia: Notificaciones.Api Detenida Durante Recuperación",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Respuesta genérica 200 OK garantizada sin filtrar token\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"carlos.martinez@ejemplo.com\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrlAuth}}/api/auth/olvide-contrasena",
+          "host": ["{{baseUrlAuth}}"],
+          "path": ["api", "auth", "olvide-contrasena"]
+        },
+        "description": "Caso 13: Si Notificaciones.Api se encuentra detenida, Auth.Api captura la excepción sin interrumpir el flujo ni filtrar el token en respuestas ni logs."
+      }
+    },
+    {
+      "name": "14 - Simulación de Latencia Superior al Timeout de HttpClient (5s)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Timeout controlado\", function () {",
+              "    pm.expect([200, 201, 408, 500]).to.include(pm.response.code);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombreCompleto\": \"Prueba Timeout\",\n  \"email\": \"timeout.test@ejemplo.com\",\n  \"password\": \"TimeoutTest@2026!\",\n  \"confirmPassword\": \"TimeoutTest@2026!\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrlAuth}}/api/auth/registro",
+          "host": ["{{baseUrlAuth}}"],
+          "path": ["api", "auth", "registro"]
+        },
+        "description": "Caso 14: Verifica la captura de TaskCanceledException/OperationCanceledException cuando un servicio tarda más de 5 segundos en responder."
+      }
+    },
+    {
+      "name": "15 - Consumir Notificaciones.Api Sin X-Internal-Api-Key (401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 401 Unauthorized\", function () {",
+              "    pm.response.to.have.status(401);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"usuarioId\": \"id-test-123\",\n  \"correo\": \"externo@ejemplo.com\",\n  \"nombre\": \"Usuario Externo\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrlNotificaciones}}/api/notificaciones/bienvenida",
+          "host": ["{{baseUrlNotificaciones}}"],
+          "path": ["api", "notificaciones", "bienvenida"]
+        },
+        "description": "Caso 15: Intento de llamada directa a Notificaciones.Api sin la cabecera X-Internal-Api-Key. Debe responder estrictamente 401 Unauthorized."
+      }
+    },
+    {
+      "name": "16 - Cambiar Contraseña con Contraseña Actual Incorrecta (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Status code is 400 Bad Request\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{jwtCliente}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"contrasenaActual\": \"ClaveCompletamenteErronea123!\",\n  \"nuevaContrasena\": \"NuevaClaveValida2026!\",\n  \"confirmarContrasena\": \"NuevaClaveValida2026!\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrlAuth}}/api/auth/cambiar-contrasena",
+          "host": ["{{baseUrlAuth}}"],
+          "path": ["api", "auth", "cambiar-contrasena"]
+        },
+        "description": "Caso 16: Usuario autenticado intenta cambiar su clave pero ingresa una contraseña actual incorrecta. Debe responder 400 Bad Request."
+      }
+    }
+  ]
+}

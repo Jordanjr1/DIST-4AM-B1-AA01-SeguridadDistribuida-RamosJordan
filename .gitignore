@@ -1,0 +1,23 @@
+## .NET Core / C# gitignore
+bin/
+obj/
+out/
+.vs/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# User Secrets and sensitive files
+secrets.json
+*.key
+*.pfx
+*.certificate
+
+# Logs
+*.log
+
+# OS generated files
+.DS_Store
+Thumbs.db
